@@ -271,3 +271,5 @@ a.chip { color: var(--acento); }
 .dato { margin: 0 0 8px; }
 .panel .btn { display: inline-block; margin: 4px 0 8px; color: var(--acento); }
 .bienvenida.aviso { background: var(--superficie); border-radius: var(--radio); padding: 18px; box-shadow: var(--sombra); margin-top: 12px; }
+
+.grilla > .item.compacto { grid-column: 1 / -1; }

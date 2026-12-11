@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Partido } from '../api/types';
-import { diaCorto, estadoPartido, fechaPartido, hora, titleCase } from '../lib/format';
+import { diaCorto, estadoPartido, fechaPartido, hora, nombreCorto, titleCase } from '../lib/format';
 import { Avatar, rutas } from './ui';
 
 /** Una fila de partido. Si se pasa `equipo`, marca G/P desde su punto de vista. */
@@ -38,12 +38,12 @@ export function FilaPartido({ p, equipo, mostrarCategoria, sinDia, extra }: {
       </div>
       <div className={`equipo-linea ${gana === 'local' ? 'ganador' : ''}`}>
         <Avatar id={p.ImgEquipoLocal} nombre={p.NombreEquipoLocal} size={24} />
-        <span className="nombre">{titleCase(p.NombreEquipoLocal)}</span>
+        <span className="nombre" title={titleCase(p.NombreEquipoLocal)}>{nombreCorto(p.NombreEquipoLocal)}</span>
         <span className="tanteo">{hayRes ? rl : ''}</span>
       </div>
       <div className={`equipo-linea ${gana === 'visitante' ? 'ganador' : ''}`}>
         <Avatar id={p.ImgEquipoVisitante} nombre={p.NombreEquipoVisitante} size={24} />
-        <span className="nombre">{titleCase(p.NombreEquipoVisitante)}</span>
+        <span className="nombre" title={titleCase(p.NombreEquipoVisitante)}>{nombreCorto(p.NombreEquipoVisitante)}</span>
         <span className="tanteo">{hayRes ? rv : ''}</span>
       </div>
       {est === 'proximo' && p.CampoJuego && <div className="partido-lugar">📍 {p.CampoJuego}</div>}

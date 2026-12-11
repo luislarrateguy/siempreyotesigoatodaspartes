@@ -26,13 +26,13 @@ function ItemEquipo({ e }: { e: Equipo }) {
     </Link>
   );
 }
-function ItemJugador({ j }: { j: Jugador }) {
+function ItemJugador({ j }: { j: Jugador & { categorias?: string[] } }) {
   return (
     <Link to={rutas.jugador(j.Id)} className="item">
       <Avatar id={j.Foto} nombre={nombrePersona(j.Nombre)} tipo="jugador" />
       <div className="item-texto">
         <strong>{nombrePersona(j.Nombre)}</strong>
-        <small>{titleCase(j.Club)} · {titleCase(j.Categoria)}</small>
+        <small>{titleCase(j.Club)} · {(j.categorias ?? [j.Categoria]).map(titleCase).join(', ')}</small>
         <small className="muted">{titleCase(j.Delegacion)}</small>
       </div>
     </Link>
@@ -61,6 +61,22 @@ function ItemCategoria({ c }: { c: Categoria }) {
   );
 }
 
+/** El mismo chico aparece una vez por categoría en la que está fichado: lo mostramos una sola vez. */
+function unirJugadores(js: Jugador[]): (Jugador & { categorias: string[] })[] {
+  const m = new Map<string, Jugador & { categorias: string[] }>();
+  for (const j of js) {
+    const k = `${j.Nombre}|${j.Club}`.toUpperCase();
+    const ya = m.get(k);
+    if (ya) { if (!ya.categorias.includes(j.Categoria)) ya.categorias.push(j.Categoria); }
+    else m.set(k, { ...j, categorias: [j.Categoria] });
+  }
+  return [...m.values()];
+}
+
+function preparar(tipo: TipoBusqueda, items: any[]) {
+  return tipo === 'jugadores' ? unirJugadores(items) : items;
+}
+
 function render(tipo: TipoBusqueda, x: any) {
   switch (tipo) {
     case 'equipos': return <ItemEquipo key={x.Id} e={x} />;
@@ -74,12 +90,12 @@ function render(tipo: TipoBusqueda, x: any) {
 /** Sección de resumen: primeros 4 resultados de un tipo. */
 function Resumen({ tipo, label, q, verTodo }: { tipo: TipoBusqueda; label: string; q: string; verTodo: () => void }) {
   const r = useBusqueda<any>(tipo, q);
-  const items = r.data?.items ?? [];
+  const items = preparar(tipo, r.data?.items ?? []);
   if (r.isLoading) return <section><h2>{label}</h2><Loading /></section>;
   if (!items.length) return null;
   return (
     <section>
-      <h2>{label} {items.length > 4 && <button className="link" onClick={verTodo}>Ver {items.length >= (r.data?.max ?? 20) ? 'más' : `los ${items.length}`}</button>}</h2>
+      <h2>{label} {items.length > 4 && <button className="link" onClick={verTodo}>Ver {(r.data?.items.length ?? 0) >= (r.data?.max ?? 20) ? 'más' : `los ${items.length}`}</button>}</h2>
       <div className={tipo === 'partidos' ? 'lista-partidos' : 'lista'}>{items.slice(0, 4).map((x) => render(tipo, x))}</div>
     </section>
   );
@@ -101,7 +117,7 @@ function Completo({ tipo, q }: { tipo: TipoBusqueda; q: string }) {
   const hayMas = (r.data?.items.length ?? 0) >= (r.data?.max ?? 20);
   return (
     <>
-      <div className={tipo === 'partidos' ? 'lista-partidos' : 'lista'}>{acum.map((x) => render(tipo, x))}</div>
+      <div className={tipo === 'partidos' ? 'lista-partidos' : 'lista'}>{preparar(tipo, acum).map((x) => render(tipo, x))}</div>
       {hayMas && (
         <button className="btn ancho" disabled={r.isFetching} onClick={() => setSkip(skip + (r.data?.max ?? 20))}>
           {r.isFetching ? 'Cargando…' : 'Cargar más'}

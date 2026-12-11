@@ -73,18 +73,67 @@ export function estadoPartido(estado: string, fecha?: Date | null): EstadoCorto 
   return 'otro';
 }
 
-/** Separa en jugados (más reciente primero) y próximos (más cercano primero). */
+/** "Libre" = fecha libre (el equipo no juega). */
+export function esLibre(p: Pick<Partido, 'NombreEquipoLocal' | 'NombreEquipoVisitante'>): boolean {
+  return [p.NombreEquipoLocal, p.NombreEquipoVisitante].some((n) => /^\s*libre\s*$/i.test(n ?? ''));
+}
+
+function tieneResultado(p: Partido): boolean {
+  const l = Number(p.Resultados?.ResultadoLocal), v = Number(p.Resultados?.ResultadoVisitante);
+  return l > 0 || v > 0;
+}
+
+/**
+ * Separa en jugados (más reciente primero), en vivo y próximos (más cercano primero).
+ * Las fechas libres no cuentan. Un partido "No comenzado" con fecha de hace más de un día
+ * no es próximo: quedó sin cargar o se suspendió (va a `sinResultado`).
+ */
 export function separarPartidos<T extends Partido>(ps: T[]) {
-  const con = ps.map((p) => ({ p, d: fechaPartido(p), e: estadoPartido(p.Estado, fechaPartido(p)) }));
   const ahora = Date.now();
-  const jugados = con
-    .filter((x) => x.e === 'final' || (x.e === 'otro' && x.d && x.d.getTime() < ahora))
-    .sort((a, b) => (b.d?.getTime() ?? 0) - (a.d?.getTime() ?? 0)).map((x) => x.p);
-  const vivos = con.filter((x) => x.e === 'vivo').map((x) => x.p);
-  const proximos = con
-    .filter((x) => x.e === 'proximo' || (x.e === 'otro' && (!x.d || x.d.getTime() >= ahora)))
-    .sort((a, b) => (a.d?.getTime() ?? Infinity) - (b.d?.getTime() ?? Infinity)).map((x) => x.p);
-  return { jugados, vivos, proximos };
+  const AYER = ahora - 24 * 3600_000;
+  const con = ps.filter((p) => !esLibre(p)).map((p) => {
+    const d = fechaPartido(p);
+    return { p, d, t: d?.getTime(), e: estadoPartido(p.Estado, d) };
+  });
+  const jugados: typeof con = [], vivos: typeof con = [], proximos: typeof con = [], sinResultado: typeof con = [];
+  for (const x of con) {
+    if (x.e === 'vivo') vivos.push(x);
+    else if (x.e === 'final' || tieneResultado(x.p)) jugados.push(x);
+    else if (x.t == null || x.t >= AYER) proximos.push(x);
+    else sinResultado.push(x);
+  }
+  const desc = (a: typeof con[0], b: typeof con[0]) => (b.t ?? 0) - (a.t ?? 0);
+  const asc = (a: typeof con[0], b: typeof con[0]) => (a.t ?? Infinity) - (b.t ?? Infinity);
+  return {
+    jugados: jugados.sort(desc).map((x) => x.p),
+    vivos: vivos.map((x) => x.p),
+    proximos: proximos.sort(asc).map((x) => x.p),
+    sinResultado: sinResultado.sort(desc).map((x) => x.p),
+  };
+}
+
+const PREFIJOS_CLUB = /^(club\s+)?(atl[eé]tico\s+|social\s+|deportivo\s+|y\s+|cultural\s+|sportivo\s+|recreativo\s+|biblioteca\s+|asociaci[oó]n\s+)+/i;
+
+/** "CLUB ATLETICO Y SOCIAL SAN BENITO 'A'" → "San Benito 'A'" (para filas angostas). */
+export function nombreCorto(nombre: string | null | undefined): string {
+  if (!nombre) return '';
+  const sin = nombre.replace(PREFIJOS_CLUB, '').trim();
+  return titleCase(sin.length >= 3 ? sin : nombre);
+}
+
+/** Parte que distingue a un equipo dentro de su club: "'A'", "B", "Azul"… o "" si es el único. */
+export function sufijoEquipo(nombreEquipo: string, nombreClub: string): string {
+  const e = nombreEquipo.trim().toUpperCase(), c = nombreClub.trim().toUpperCase();
+  const resto = e.startsWith(c) ? e.slice(c.length) : '';
+  return resto.replace(/['"()]/g, ' ').trim();
+}
+
+/** "TORNEO APB CLAUSURA 2026" → "Clausura 2026"; si no reconoce, el nombre completo. */
+export function torneoCorto(comp: string | null | undefined): string {
+  if (!comp) return '';
+  const m = /(apertura|clausura|anual|oficial|copa[^0-9]*|liga[^0-9]*|torneo[^0-9]*)\s*(\d{4})?/i.exec(comp);
+  if (m && /apertura|clausura|anual|oficial/i.test(m[1])) return titleCase(`${m[1]} ${m[2] ?? ''}`.trim());
+  return titleCase(comp);
 }
 
 /** Récord G-P de un equipo a partir de sus partidos terminados. */

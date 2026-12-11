@@ -47,14 +47,15 @@ function Partidos({ id }: { id: string }) {
   const r = useTodosPartidosEquipo(id);
   if (r.isLoading) return <Loading texto="Buscando partidos…" />;
   if (r.isError || !r.data) return <ErrorBox error={r.error} reintentar={() => r.refetch()} />;
-  const { jugados, vivos, proximos } = separarPartidos(r.data.partidos);
+  const { jugados, vivos, proximos, sinResultado } = separarPartidos(r.data.partidos);
   const nombre = r.data.equipo.Nombre;
-  if (!jugados.length && !proximos.length && !vivos.length) return <Vacio>No hay partidos cargados.</Vacio>;
+  if (!jugados.length && !proximos.length && !vivos.length && !sinResultado.length) return <Vacio>No hay partidos cargados.</Vacio>;
   return (
     <>
       {vivos.length > 0 && <><h2>En vivo</h2><ListaPartidos partidos={vivos} equipo={nombre} agrupar="ninguno" /></>}
       {proximos.length > 0 && <><h2>Próximos</h2><ListaPartidos partidos={proximos} equipo={nombre} /></>}
       {jugados.length > 0 && <><h2>Jugados</h2><ListaPartidos partidos={jugados} equipo={nombre} orden="desc" /></>}
+      {sinResultado.length > 0 && <><h2 className="muted">Sin resultado cargado</h2><ListaPartidos partidos={sinResultado} equipo={nombre} orden="desc" /></>}
     </>
   );
 }

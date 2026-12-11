@@ -210,10 +210,11 @@ export function todosPartidosQuery(qc: QueryClient, id: string | undefined) {
         const rondas = f.Rondas.length ? f.Rondas.map((r) => r.IdRonda) : [''];
         for (const g of grupos) for (const r of rondas) pedidos.push({ id_fase: f.IdFase, id_grupo: g, id_ronda: r });
       }
-      const respuestas = await Promise.all(pedidos.map((p) =>
-        api<{ partidos: Partido[] }>('equipo', {
-          accion: 'horariosJornadas', id_equipo: id!, ...p, fecha_inicial: ' 00:00', fecha_final: ' 23:59',
-        }).then((r) => r.partidos ?? []).catch(() => [] as Partido[])));
+      const pedir = (p: Record<string, string>) => api<{ partidos: Partido[] }>('equipo', {
+        accion: 'horariosJornadas', id_equipo: id!, ...p, fecha_inicial: ' 00:00', fecha_final: ' 23:59',
+      }).then((r) => r.partidos ?? []);
+      // Si una fase falla se reintenta una vez; si vuelve a fallar, error visible (no "sin partidos").
+      const respuestas = await Promise.all(pedidos.map((p) => pedir(p).catch(() => pedir(p))));
       // El servidor devuelve los partidos de todo el grupo: nos quedamos con los del equipo.
       const nombre = equipo.Nombre.trim().toUpperCase();
       const vistos = new Set<string>();

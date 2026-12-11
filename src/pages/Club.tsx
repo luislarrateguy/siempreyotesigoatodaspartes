@@ -5,7 +5,7 @@ import type { Equipo, Partido } from '../api/types';
 import { FilaPartido, ListaPartidos } from '../components/Partidos';
 import { actividad, cuando, TarjetaEquipo } from '../components/Resumen';
 import { Cabecera, Chip, ErrorBox, Loading, rutas, Tabs, useTab, Vacio } from '../components/ui';
-import { fechaPartido, separarPartidos, titleCase } from '../lib/format';
+import { fechaPartido, separarPartidos, sufijoEquipo, titleCase, torneoCorto } from '../lib/format';
 
 const TABS = [
   { id: 'categorias', label: 'Por categoría' },
@@ -24,25 +24,27 @@ function rangoCategoria(c: string): number {
 }
 
 /** Tarjeta de equipo; si el torneo ya terminó hace rato se muestra como una fila plegada. */
-function EquipoDeClub({ e }: { e: Equipo }) {
+function EquipoDeClub({ e, club }: { e: Equipo; club: string }) {
   const r = useTodosPartidosEquipo(e.Id);
+  const suf = sufijoEquipo(e.Nombre, club);
+  const titulo = `${titleCase(e.Categoria)}${suf ? ` ${suf}` : ''}`;
   const act = r.data ? actividad(r.data.partidos) : null;
   const inactivo = act && !act.hayProximos && Date.now() - act.ultima > DIAS_INACTIVO * 86400_000;
   if (inactivo) {
     return (
       <Link to={rutas.equipo(e.Id)} className="item compacto">
         <div className="item-texto">
-          <strong>{titleCase(e.Nombre)}</strong>
-          <small>{titleCase(e.Competicion)}{act!.ultima ? ` · terminó ${cuando(act!.ultima)}` : ' · sin partidos'}</small>
+          <strong>{titulo} · {torneoCorto(e.Competicion)}</strong>
+          <small>{act!.ultima ? `Terminado · último partido ${cuando(act!.ultima)}` : 'Sin partidos'}</small>
         </div>
         <span className="flecha">›</span>
       </Link>
     );
   }
-  return <TarjetaEquipo id={e.Id} titulo={titleCase(e.Nombre)} subtitulo={titleCase(e.Competicion)} img={e.Escudo} />;
+  return <TarjetaEquipo id={e.Id} titulo={titulo} subtitulo={torneoCorto(e.Competicion)} img={e.Escudo} />;
 }
 
-function PorCategoria({ equipos }: { equipos: Equipo[] }) {
+function PorCategoria({ equipos, club }: { equipos: Equipo[]; club: string }) {
   const grupos = new Map<string, Equipo[]>();
   for (const e of equipos) {
     const k = (e.Categoria ?? 'Otros').trim().toUpperCase();
@@ -65,7 +67,7 @@ function PorCategoria({ equipos }: { equipos: Equipo[] }) {
               <span className="muted">{es.length} {es.length === 1 ? 'equipo' : 'equipos'}</span>
               <span className="flecha">{open ? '▾' : '▸'}</span>
             </button>
-            {open && <div className="grilla">{orden.map((e) => <EquipoDeClub key={e.Id} e={e} />)}</div>}
+            {open && <div className="grilla">{orden.map((e) => <EquipoDeClub key={e.Id} e={e} club={club} />)}</div>}
           </section>
         );
       })}
@@ -113,7 +115,7 @@ export function ClubPage() {
       <Tabs tabs={TABS} actual={tab} onChange={setTab} />
       {!equipos.length ? <Vacio>Este club no tiene equipos cargados.</Vacio> : (
         <>
-          {tab === 'categorias' && <PorCategoria equipos={equipos} />}
+          {tab === 'categorias' && <PorCategoria equipos={equipos} club={c.NombreClub} />}
           {tab === 'agenda' && <Agenda equipos={equipos} />}
         </>
       )}

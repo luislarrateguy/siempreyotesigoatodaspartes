@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useJugador, useMediasJugador, usePartidosJugador, useTodosPartidosEquipo } from '../api/hooks';
+import { useJugador, useMediasJugador, usePartidosJugador, useTodosPartidosEquipo, useTodosPartidosEquipos } from '../api/hooks';
 import type { JugadorPartido, Partido } from '../api/types';
 import { ListaPartidos } from '../components/Partidos';
-import { LineaJugador, UltimoYProximo } from '../components/Resumen';
+import { actividad, LineaJugador, UltimoYProximo } from '../components/Resumen';
 import { Cabecera, Chip, ErrorBox, Loading, rutas, Tabs, useParam, useTab, Vacio } from '../components/ui';
-import { num, nombrePersona, pct, separarPartidos, titleCase } from '../lib/format';
+import { num, nombrePersona, pct, separarPartidos, sufijoEquipo, titleCase, torneoCorto } from '../lib/format';
 
 const TABS = [
   { id: 'partidos', label: 'Partidos' },
@@ -71,45 +71,63 @@ export function JugadorPage() {
   const det = useJugador(id);
   const [equipoP, setEquipo] = useParam('equipo');
   const [tab, setTab] = useTab<Tab>(TABS.map((t) => t.id), 'partidos');
-  const medias = useMediasJugador(tab === 'medias' ? det.data : undefined, equipoP ?? undefined);
+  const ids = (det.data?.equiposJugador?.length ? det.data.equiposJugador.map((x) => x.IdEquipo) : det.data ? [det.data.equipo.Id] : []);
+  const rs = useTodosPartidosEquipos(ids);
+  const cargandoEquipos = rs.some((r) => r.isLoading);
+  const equiposInfo = ids.map((idE, i) => {
+    const d = rs[i]?.data;
+    const eq = d?.equipo;
+    const suf = eq ? sufijoEquipo(eq.Nombre, eq.Club) : '';
+    const etiqueta = eq ? `${titleCase(eq.Categoria)}${suf ? ` ${suf}` : ''} · ${torneoCorto(eq.Competicion)}` : '…';
+    return { id: idE, equipo: eq, partidos: d?.partidos, etiqueta };
+  });
+  // Equipos del jugador, ordenados por actividad (torneo actual primero).
+  const ordenados = equiposInfo
+    .map((x, i) => ({ ...x, act: x.partidos ? actividad(x.partidos) : { ultima: 0, hayProximos: false }, i }))
+    .sort((a, b) => Number(b.act.hayProximos) - Number(a.act.hayProximos) || b.act.ultima - a.act.ultima || a.i - b.i);
+  const idEquipo = equipoP || (cargandoEquipos ? '' : ordenados[0]?.id) || '';
+  const sel = ordenados.find((x) => x.id === idEquipo);
+  const equipoElegido = idEquipo || undefined;
+  const medias = useMediasJugador(tab === 'medias' && idEquipo ? det.data : undefined, equipoElegido);
   // Sus números por partido: se usan en el resumen, en Partidos y en Planilla.
-  const susPartidos = usePartidosJugador(det.data, equipoP ?? undefined);
+  const susPartidos = usePartidosJugador(idEquipo ? det.data : undefined, equipoElegido);
 
   if (det.isLoading) return <Loading />;
   if (det.isError || !det.data) return <ErrorBox error={det.error} reintentar={() => det.refetch()} />;
-  const { jugador: j, equipo: e, equiposJugador } = det.data;
+  const { jugador: j, equipo: e } = det.data;
   const nombre = nombrePersona(j.Nombre);
   const nombreCorto = nombre.split(' ')[0];
-  const idEquipo = equipoP || e.Id;
-  const equipos = equiposJugador?.length ? equiposJugador : [{ IdEquipo: e.Id, NombreEquipo: e.Nombre }];
   const porPartido = new Map((susPartidos.data ?? []).map((x) => [x.IdPartido, x]));
   const linea = (p: Partido) => <LineaJugador d={porPartido.get(p.IdPartido)} nombre={nombreCorto} />;
+
 
   return (
     <div>
       <Cabecera titulo={nombre} tipoImg="jugador"
         entidad={{ tipo: 'jugador', id, nombre: j.Nombre, sub: `${j.Club} · ${j.Categoria}`, img: j.Foto }}>
         {j.IdClub && <Chip to={rutas.club(j.IdClub)}>{titleCase(j.Club)}</Chip>}
-        <Chip>{titleCase(j.Categoria)}</Chip>
+        <Chip>{titleCase(sel?.equipo?.Categoria ?? j.Categoria)}</Chip>
       </Cabecera>
 
-      {equipos.length > 1 && (
+      {ordenados.length > 1 && (
         <div className="chips" aria-label="Equipos donde juega">
-          {equipos.map((x) => (
-            <button key={x.IdEquipo} className={x.IdEquipo === idEquipo ? 'chip activa' : 'chip'} onClick={() => setEquipo(x.IdEquipo === e.Id ? null : x.IdEquipo)}>
-              {titleCase(x.NombreEquipo)}
+          {ordenados.map((x) => (
+            <button key={x.id} className={x.id === idEquipo ? 'chip activa' : 'chip'} onClick={() => setEquipo(x.id)}>
+              {x.etiqueta}
             </button>
           ))}
         </div>
       )}
 
+      {!idEquipo ? <Loading texto="Buscando sus equipos…" /> : (
       <section className="destacado">
         <Link to={rutas.equipo(idEquipo)} className="destacado-cab">
-          <span>Juega en <strong>{titleCase(equipos.find((x) => x.IdEquipo === idEquipo)?.NombreEquipo ?? e.Nombre)}</strong></span>
+          <span>Juega en <strong>{sel?.etiqueta ?? titleCase(e.Nombre)}</strong></span>
           <span className="flecha">›</span>
         </Link>
         <UltimoYProximo equipoId={idEquipo} extra={linea} />
       </section>
+      )}
 
       {(j.PartidosJugados > 0 || j.PuntosPorPartido > 0) && (
         <div className="cifras">
@@ -120,7 +138,7 @@ export function JugadorPage() {
       )}
 
       <Tabs tabs={TABS} actual={tab} onChange={setTab} />
-      {tab === 'partidos' && <PartidosEquipo idEquipo={idEquipo} linea={linea} />}
+      {tab === 'partidos' && idEquipo && <PartidosEquipo idEquipo={idEquipo} linea={linea} />}
       {tab === 'medias' && (medias.isLoading ? <Loading /> : medias.isError ? <Vacio>Sin promedios para esta categoría.</Vacio> : medias.data && <Medias data={medias.data} />)}
       {tab === 'planilla' && (susPartidos.isLoading ? <Loading /> : susPartidos.isError ? <Vacio>Sin estadísticas para esta categoría.</Vacio> : (
         susPartidos.data?.length ? <Planilla filas={susPartidos.data} /> : <Vacio>Esta categoría no carga estadísticas individuales.</Vacio>
