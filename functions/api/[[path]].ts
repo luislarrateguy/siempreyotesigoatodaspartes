@@ -3,7 +3,7 @@
 // Agrega id_dispositivo/key, cachea según el tipo de dato y limpia la respuesta.
 
 import {
-  callApi, cacheKey, isAllowed, ttlFor, UpstreamError, type CredStore, type Creds, type Params,
+  callApi, cacheKey, getCreds, huellaDispositivo, isAllowed, ttlFor, UpstreamError, type CredStore, type Creds, type Params,
 } from '../../shared/indalweb';
 
 interface Env {
@@ -11,22 +11,36 @@ interface Env {
 }
 
 const KV_KEY = 'creds';
+const RELEER_KV_MS = 60_000;
 let memCreds: Creds | null = null;
+let memLeido = 0;
 let warnedNoKv = false;
 
+/**
+ * Credencial compartida. Todas las instancias tienen que usar el MISMO dispositivo,
+ * porque los IDs que devuelve Indalweb están cifrados por dispositivo.
+ * Cada minuto se relee el KV y, si otra instancia registró uno distinto, se adopta el del KV.
+ */
 function credStore(env: Env): CredStore {
   return {
     async load() {
-      if (memCreds) return memCreds;
-      if (env.CABB_KV) memCreds = await env.CABB_KV.get<Creds>(KV_KEY, 'json');
-      else if (!warnedNoKv) {
-        warnedNoKv = true;
-        console.warn('CABB_KV no configurado: se registrará un dispositivo por instancia.');
+      if (!env.CABB_KV) {
+        if (!warnedNoKv) {
+          warnedNoKv = true;
+          console.warn('CABB_KV no configurado: cada instancia usará su propio dispositivo y los IDs no serán estables.');
+        }
+        return memCreds;
+      }
+      if (!memCreds || Date.now() - memLeido > RELEER_KV_MS) {
+        const kv = await env.CABB_KV.get<Creds>(KV_KEY, 'json');
+        memLeido = Date.now();
+        if (kv && (!memCreds || kv.id !== memCreds.id || kv.keyExp > memCreds.keyExp)) memCreds = kv;
       }
       return memCreds;
     },
     async save(c) {
       memCreds = c;
+      memLeido = Date.now();
       if (env.CABB_KV) await env.CABB_KV.put(KV_KEY, JSON.stringify(c));
     },
   };
@@ -66,20 +80,27 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
     return json({ resultado: 'error', error: `No permitido: ${endpoint} ${params.accion ?? ''}` }, 400);
   }
 
-  const cache = caches.default;
-  const key = new Request(cacheKey(endpoint, params));
-  const hit = await cache.match(key);
-  if (hit) {
-    const r = new Response(hit.body, hit);
-    r.headers.set('X-Cache', 'HIT');
-    return r;
-  }
-
   try {
-    const data = await callApi(endpoint, params, credStore(env));
+    const store = credStore(env);
+    const creds = await getCreds(store);
+    const huella = huellaDispositivo(creds.id);
+    const cache = caches.default;
+    const key = new Request(cacheKey(endpoint, params, creds.id));
+    const hit = await cache.match(key);
+    if (hit) {
+      const r = new Response(hit.body, hit);
+      r.headers.set('X-Cache', 'HIT');
+      r.headers.set('X-Dispositivo', huella);
+      return r;
+    }
+    const data = await callApi(endpoint, params, store);
+    const actual = (await store.load())?.id ?? creds.id;
     const ttl = ttlFor(endpoint, params, data);
-    const res = json(data, 200, { 'Cache-Control': `public, max-age=${ttl}`, 'X-Cache': 'MISS' });
-    if (data?.resultado === 'correcto') ctx.waitUntil(cache.put(key, res.clone()));
+    const res = json(data, 200, {
+      'Cache-Control': `public, max-age=${ttl}`, 'X-Cache': 'MISS', 'X-Dispositivo': huellaDispositivo(actual),
+    });
+    // Solo cacheamos si el dispositivo no cambió durante la llamada.
+    if (data?.resultado === 'correcto' && actual === creds.id) ctx.waitUntil(cache.put(key, res.clone()));
     return res;
   } catch (e) {
     const err = e instanceof UpstreamError ? e : new UpstreamError(String(e));

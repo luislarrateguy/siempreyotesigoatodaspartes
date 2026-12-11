@@ -5,7 +5,7 @@ import type { Partido } from '../api/types';
 import { LineaJugador, TarjetaEquipo, UltimoYProximo } from '../components/Resumen';
 import { Avatar, rutas } from '../components/ui';
 import { titleCase, nombrePersona } from '../lib/format';
-import { borrarRecientes, useStore, type Entidad } from '../lib/store';
+import { borrarRecientes, descartarDesactualizados, useStore, type Entidad } from '../lib/store';
 
 const ETIQUETA: Record<Entidad['tipo'], string> = { equipo: 'Equipo', jugador: 'Jugador', club: 'Club', categoria: 'Categoría' };
 
@@ -50,7 +50,7 @@ function TarjetaJugador({ e }: { e: Entidad }) {
 }
 
 export function Home() {
-  const { favoritos, recientes } = useStore();
+  const { favoritos, recientes, desactualizados } = useStore();
   useEffect(() => {
     document.title = 'Básquet AR';
   }, []);
@@ -59,6 +59,26 @@ export function Home() {
   const otros = favoritos.filter((f) => f.tipo === 'club' || f.tipo === 'categoria');
   const recientesSinFav = recientes.filter((r) => !favoritos.some((f) => f.tipo === r.tipo && f.id === r.id));
   const enfocarBusqueda = () => document.querySelector<HTMLInputElement>('.buscador input')?.focus();
+
+  if (desactualizados) {
+    return (
+      <div className="home">
+        <section className="bienvenida aviso">
+          <h1>Hay que volver a buscar a quienes seguías</h1>
+          <p>El servidor de datos cambió y los accesos guardados dejaron de funcionar. Buscalos de nuevo y tocá ☆ Seguir:</p>
+          <ul className="pasos">
+            {favoritos.map((f) => (
+              <li key={f.tipo + f.id}>
+                <Link to={`/buscar?q=${encodeURIComponent(f.tipo === 'jugador' ? f.nombre.split(',')[0] : f.nombre)}`}>{nombreEntidad(f)}</Link>
+                <small className="muted"> · {ETIQUETA[f.tipo]}</small>
+              </li>
+            ))}
+          </ul>
+          <button className="btn primario" onClick={descartarDesactualizados}>Entendido</button>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="home">

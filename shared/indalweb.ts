@@ -90,7 +90,8 @@ async function access(c: Creds): Promise<Creds> {
     id_dispositivo: c.id, token_push: '', version: APP_VERSION,
   });
   if (r.resultado !== 'correcto' || !r.key) {
-    // El dispositivo pudo haber sido borrado del lado de ellos: registramos de nuevo.
+    // Último recurso: el dispositivo ya no existe del lado de ellos. Registrar uno nuevo
+    // invalida los IDs guardados (favoritos), así que el cliente avisa al usuario.
     return register(newUid());
   }
   return { ...c, id: r.id_dispositivo || c.id, key: r.key, keyExp: Date.now() + KEY_TTL_MS };
@@ -173,10 +174,20 @@ export function ttlFor(endpoint: string, params: Params, data: any): number {
   return 900;
 }
 
-/** Clave de caché estable (sin credenciales). */
-export function cacheKey(endpoint: string, params: Params): string {
+/**
+ * Huella corta del dispositivo. Los IDs que devuelve Indalweb están cifrados por dispositivo:
+ * un ID obtenido con un dispositivo no sirve con otro. Por eso la caché y el cliente la usan.
+ */
+export function huellaDispositivo(id: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** Clave de caché estable (sin credenciales, pero separada por dispositivo). */
+export function cacheKey(endpoint: string, params: Params, dispositivo: string): string {
   const sorted = Object.keys(params).sort().map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`).join('&');
-  return `https://cabb-cache.internal/${endpoint}?${sorted}`;
+  return `https://cabb-cache.internal/${huellaDispositivo(dispositivo)}/${endpoint}?${sorted}`;
 }
 
 export function imageUrl(tipo: 'escudo' | 'jugador' | 'jugadorclub', id: string | null | undefined): string | null {

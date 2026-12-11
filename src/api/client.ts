@@ -1,4 +1,5 @@
-import { callApi, type CredStore, type Creds, type Params } from '../../shared/indalweb';
+import { callApi, huellaDispositivo, type CredStore, type Creds, type Params } from '../../shared/indalweb';
+import { notarDispositivo } from '../lib/store';
 
 const MODE = import.meta.env.VITE_API_MODE ?? 'proxy';
 
@@ -15,6 +16,7 @@ const browserStore: CredStore = {
     }
   },
   async save(c) {
+    notarDispositivo(huellaDispositivo(c.id));
     try {
       localStorage.setItem('cabb.creds', JSON.stringify(c));
     } catch {
@@ -31,6 +33,8 @@ async function viaProxy(endpoint: string, params: Params): Promise<any> {
   });
   const data = await res.json().catch(() => null);
   if (!data) throw new ApiError(`Error ${res.status} del servidor`);
+  const huella = res.headers.get('X-Dispositivo');
+  if (huella) notarDispositivo(huella);
   return data;
 }
 

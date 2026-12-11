@@ -14,6 +14,10 @@ export interface Entidad {
 interface Estado {
   favoritos: Entidad[];
   recientes: Entidad[];
+  /** Huella del dispositivo con el que se guardaron los IDs. */
+  dispositivo?: string;
+  /** Los IDs guardados son de otro dispositivo y ya no sirven. */
+  desactualizados?: boolean;
 }
 
 const KEY = 'cabb.store.v1';
@@ -81,4 +85,21 @@ export function registrarVisita(e: Entidad) {
 
 export function borrarRecientes() {
   guardar({ ...estado, recientes: [] });
+}
+
+/**
+ * Los IDs de Indalweb dependen del dispositivo. Si el proxy cambió de dispositivo,
+ * los favoritos y recientes guardados dejan de abrir: se marcan para volver a buscarlos.
+ */
+export function notarDispositivo(huella: string) {
+  if (!estado.dispositivo) {
+    guardar({ ...estado, dispositivo: huella });
+  } else if (estado.dispositivo !== huella) {
+    const hay = estado.favoritos.length > 0;
+    guardar({ favoritos: estado.favoritos, recientes: [], dispositivo: huella, desactualizados: hay });
+  }
+}
+
+export function descartarDesactualizados() {
+  guardar({ ...estado, favoritos: [], desactualizados: false });
 }
