@@ -1,0 +1,31 @@
+{
+  "name": "cabb-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:direct": "VITE_API_MODE=direct vite",
+    "dev:mock": "VITE_API_MODE=mock vite",
+    "build": "tsc -b && vite build",
+    "build:direct": "tsc -b && VITE_API_MODE=direct vite build",
+    "preview": "vite preview",
+    "pages:dev": "npm run build && wrangler pages dev dist",
+    "typecheck": "tsc -b && tsc -p functions/tsconfig.json"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.62.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241205.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "wrangler": "^3.95.0"
+  }
+}
