@@ -98,7 +98,14 @@ export function JugadorPage() {
   const nombre = nombrePersona(j.Nombre);
   const nombreCorto = nombre.split(' ')[0];
   const porPartido = new Map((susPartidos.data ?? []).map((x) => [x.IdPartido, x]));
-  const linea = (p: Partido) => <LineaJugador d={porPartido.get(p.IdPartido)} nombre={nombreCorto} />;
+  const hayStats = porPartido.size > 0;
+  const linea = (p: Partido) => <LineaJugador d={porPartido.get(p.IdPartido)} nombre={nombreCorto} sinDatos={hayStats} />;
+  // Cifras del equipo elegido (no las generales del jugador, que pueden ser de otro torneo).
+  const lista = susPartidos.data ?? [];
+  const pj = lista.length;
+  const pts = lista.reduce((a, x) => a + (Number(x.Puntos) || 0), 0);
+  const mins = lista.reduce((a, x) => a + (parseInt(x.TiempoJuego ?? '', 10) || 0), 0);
+  const reb = lista.reduce((a, x) => a + (Number(x.RebotesTotal) || 0), 0);
 
 
   return (
@@ -129,11 +136,12 @@ export function JugadorPage() {
       </section>
       )}
 
-      {(j.PartidosJugados > 0 || j.PuntosPorPartido > 0) && (
+      {pj > 0 && (
         <div className="cifras">
-          <div><strong>{j.PartidosJugados}</strong><span>Partidos</span></div>
-          <div><strong>{num(j.PuntosPorPartido)}</strong><span>Pts por partido</span></div>
-          {j.PuntosTotales > 0 && <div><strong>{j.PuntosTotales}</strong><span>Pts totales</span></div>}
+          <div><strong>{pj}</strong><span>Partidos con estadísticas</span></div>
+          <div><strong>{num(pts / pj)}</strong><span>Pts por partido</span></div>
+          <div><strong>{num(mins / pj)}</strong><span>Min por partido</span></div>
+          <div><strong>{num(reb / pj)}</strong><span>Reb por partido</span></div>
         </div>
       )}
 

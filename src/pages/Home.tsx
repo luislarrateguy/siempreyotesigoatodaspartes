@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useJugador, usePartidosJugador } from '../api/hooks';
+import { useJugador, usePartidosJugador, useTodosPartidosEquipos } from '../api/hooks';
 import type { Partido } from '../api/types';
-import { LineaJugador, TarjetaEquipo, UltimoYProximo } from '../components/Resumen';
+import { LineaJugador, TarjetaEquipo, UltimoYProximo, useEquipoActual } from '../components/Resumen';
 import { Avatar, rutas } from '../components/ui';
-import { titleCase, nombrePersona } from '../lib/format';
+import { titleCase, nombrePersona, torneoCorto } from '../lib/format';
 import { borrarRecientes, descartarDesactualizados, useStore, type Entidad } from '../lib/store';
 
 const ETIQUETA: Record<Entidad['tipo'], string> = { equipo: 'Equipo', jugador: 'Jugador', club: 'Club', categoria: 'Categoría' };
@@ -29,22 +29,24 @@ function LinkEntidad({ e }: { e: Entidad }) {
 /** Tarjeta de un jugador seguido: su último partido con sus números y el próximo. */
 function TarjetaJugador({ e }: { e: Entidad }) {
   const det = useJugador(e.id);
-  const sus = usePartidosJugador(det.data);
+  const actual = useEquipoActual(det.data);
+  const sus = usePartidosJugador(actual.id ? det.data : undefined, actual.id ?? undefined);
+  const eqs = useTodosPartidosEquipos(actual.id ? [actual.id] : []);
+  const eq = eqs[0]?.data?.equipo;
   const nombre = nombrePersona(e.nombre);
   const porPartido = new Map((sus.data ?? []).map((x) => [x.IdPartido, x]));
-  const extra = (p: Partido) => <LineaJugador d={porPartido.get(p.IdPartido)} nombre={nombre.split(' ')[0]} />;
-  const eq = det.data?.equipo;
+  const extra = (p: Partido) => <LineaJugador d={porPartido.get(p.IdPartido)} nombre={nombre.split(' ')[0]} sinDatos={porPartido.size > 0} />;
   return (
     <article className="tarjeta">
       <Link to={rutas.jugador(e.id)} className="tarjeta-cab">
         <Avatar id={e.img} nombre={nombre} tipo="jugador" size={40} />
         <div className="item-texto">
           <strong>{nombre}</strong>
-          <small>{eq ? `${titleCase(eq.Nombre)} · ${titleCase(eq.Categoria)}` : titleCase(e.sub)}</small>
+          <small>{eq ? `${titleCase(eq.Categoria)} · ${torneoCorto(eq.Competicion)}` : titleCase(e.sub)}</small>
         </div>
         <span className="flecha">›</span>
       </Link>
-      {det.isLoading ? <div className="muted pad">Cargando…</div> : eq ? <UltimoYProximo equipoId={eq.Id} extra={extra} /> : null}
+      {actual.cargando ? <div className="muted pad">Cargando…</div> : actual.id ? <UltimoYProximo equipoId={actual.id} extra={extra} /> : null}
     </article>
   );
 }

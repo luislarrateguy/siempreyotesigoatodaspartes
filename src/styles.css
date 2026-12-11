@@ -273,3 +273,4 @@ a.chip { color: var(--acento); }
 .bienvenida.aviso { background: var(--superficie); border-radius: var(--radio); padding: 18px; box-shadow: var(--sombra); margin-top: 12px; }
 
 .grilla > .item.compacto { grid-column: 1 / -1; }
+.linea-jugador.vacia { background: var(--superficie-2); color: var(--texto-2); }

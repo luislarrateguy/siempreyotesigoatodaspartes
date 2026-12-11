@@ -1,20 +1,23 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useTodosPartidosEquipo } from '../api/hooks';
+import { useTodosPartidosEquipo, useTodosPartidosEquipos, type DetalleJugador } from '../api/hooks';
 import type { JugadorPartido, Partido } from '../api/types';
 import { diaCorto, fechaPartido, recordDe, separarPartidos } from '../lib/format';
 import { FilaPartido } from './Partidos';
 import { Avatar, rutas } from './ui';
 
-/** Línea de estadísticas de un jugador en un partido: "17 pts · 9 reb · 2 ast". */
-export function LineaJugador({ d, nombre }: { d?: JugadorPartido; nombre?: string }) {
-  if (!d) return null;
+/** Línea de estadísticas de un jugador en un partido: "17 pts · 9 reb · 2 ast · 23 min". */
+export function LineaJugador({ d, nombre, sinDatos }: { d?: JugadorPartido; nombre?: string; sinDatos?: boolean }) {
+  if (!d) {
+    return sinDatos ? <div className="linea-jugador vacia">{nombre && <strong>{nombre}:</strong>} sin estadísticas en este partido</div> : null;
+  }
+  const min = parseInt(d.TiempoJuego ?? '', 10);
   const items = [
     `${d.Puntos} pts`,
     Number(d.RebotesTotal) ? `${d.RebotesTotal} reb` : null,
     Number(d.Asistencia) ? `${d.Asistencia} ast` : null,
     Number(d.Recuperaciones) ? `${d.Recuperaciones} rec` : null,
-    d.TiempoJuego ? `${d.TiempoJuego.split(':')[0]} min` : null,
+    min ? `${min} min` : null,
   ].filter(Boolean);
   return (
     <div className="linea-jugador">
@@ -78,4 +81,16 @@ export function actividad(ps: Partido[]): { ultima: number; hayProximos: boolean
 
 export function cuando(ts: number): string {
   return ts ? diaCorto(new Date(ts)) : '';
+}
+
+/** Equipo "actual" de un jugador: el de sus equipos con próximos partidos o actividad más reciente. */
+export function useEquipoActual(det: DetalleJugador | undefined): { id: string | null; cargando: boolean } {
+  const ids = det ? (det.equiposJugador?.length ? det.equiposJugador.map((x) => x.IdEquipo) : [det.equipo.Id]) : [];
+  const rs = useTodosPartidosEquipos(ids);
+  if (!det) return { id: null, cargando: true };
+  if (rs.some((r) => r.isLoading)) return { id: null, cargando: true };
+  const mejor = ids
+    .map((id, i) => ({ id, i, a: rs[i]?.data ? actividad(rs[i].data!.partidos) : { ultima: 0, hayProximos: false } }))
+    .sort((x, y) => Number(y.a.hayProximos) - Number(x.a.hayProximos) || y.a.ultima - x.a.ultima || x.i - y.i)[0];
+  return { id: mejor?.id ?? det.equipo.Id, cargando: false };
 }
