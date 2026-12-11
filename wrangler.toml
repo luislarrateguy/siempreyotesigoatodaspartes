@@ -2,9 +2,7 @@ name = "cabb-web"
 compatibility_date = "2024-12-01"
 pages_build_output_dir = "dist"
 
-# KV para guardar la credencial compartida del proxy.
-# Crear con:  npx wrangler kv namespace create CABB_KV
-# y pegar acá el id que devuelve.
-# [[kv_namespaces]]
-# binding = "CABB_KV"
-# id = "PEGAR_ID_ACA"
+# KV para guardar la credencial compartida del proxy (namespace "CABB_KV").
+[[kv_namespaces]]
+binding = "CABB_KV"
+id = "2072d35cb1934640b213d9e38fd6e4ca"
