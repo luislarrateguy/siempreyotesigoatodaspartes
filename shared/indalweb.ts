@@ -152,10 +152,8 @@ export async function callApi(endpoint: string, params: Params, store: CredStore
     creds = await getCreds(store, true);
     data = await post(url, { ...params, id_dispositivo: creds.id, key: creds.key });
   }
-  // Cualquier respuesta puede traer una key nueva.
-  if (data && typeof data.key === 'string' && data.key && data.key !== creds.key) {
-    await store.save({ ...creds, key: data.key, keyExp: Date.now() + KEY_TTL_MS });
-  }
+  // Las respuestas traen una `key`, pero la que tenemos sigue valiendo hasta que vence
+  // (se renueva con accion=acceso). No la guardamos: escribir en cada respuesta satura el KV.
   return sanitize(data);
 }
 

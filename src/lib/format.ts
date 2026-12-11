@@ -131,10 +131,10 @@ export function sufijoEquipo(nombreEquipo: string, nombreClub: string): string {
 /** "TORNEO APB CLAUSURA 2026" → "Clausura 2026"; si no reconoce, el nombre completo. */
 export function torneoCorto(comp: string | null | undefined): string {
   if (!comp) return '';
-  const m = /(apertura|clausura|anual|oficial|copa[^0-9]*|liga[^0-9]*|torneo[^0-9]*)\s*(\d{4})?/i.exec(comp);
-  if (m && /apertura|clausura|anual|oficial/i.test(m[1])) return titleCase(`${m[1]} ${m[2] ?? ''}`.trim());
-  return titleCase(comp);
+  const m = /\b(apertura|clausura|anual)\b\D*(\d{4})?/i.exec(comp);
+  return m ? titleCase(`${m[1]} ${m[2] ?? ''}`.trim()) : titleCase(comp);
 }
+
 
 /** Récord G-P de un equipo a partir de sus partidos terminados. */
 export function recordDe(ps: Partido[], nombre: string) {

@@ -41,7 +41,8 @@ function credStore(env: Env): CredStore {
     async save(c) {
       memCreds = c;
       memLeido = Date.now();
-      if (env.CABB_KV) await env.CABB_KV.put(KV_KEY, JSON.stringify(c));
+      // Un fallo del KV (ej. 429 por escrituras seguidas) no debe tirar abajo la consulta.
+      if (env.CABB_KV) await env.CABB_KV.put(KV_KEY, JSON.stringify(c)).catch((e) => console.warn('KV put:', e));
     },
   };
 }
