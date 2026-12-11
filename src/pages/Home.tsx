@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useJugador, usePartidosJugador, useTodosPartidosEquipos } from '../api/hooks';
 import type { Partido } from '../api/types';
 import { LineaJugador, TarjetaEquipo, UltimoYProximo, useEquipoActual } from '../components/Resumen';
+import { CajaBusqueda } from '../components/Layout';
 import { Avatar, rutas } from '../components/ui';
 import { titleCase, nombrePersona, torneoCorto } from '../lib/format';
 import { borrarRecientes, descartarDesactualizados, useStore, type Entidad } from '../lib/store';
@@ -60,7 +61,6 @@ export function Home() {
   const tarjetas = favoritos.filter((f) => f.tipo === 'jugador' || f.tipo === 'equipo');
   const otros = favoritos.filter((f) => f.tipo === 'club' || f.tipo === 'categoria');
   const recientesSinFav = recientes.filter((r) => !favoritos.some((f) => f.tipo === r.tipo && f.id === r.id));
-  const enfocarBusqueda = () => document.querySelector<HTMLInputElement>('.buscador input')?.focus();
 
   if (desactualizados) {
     return (
@@ -93,7 +93,7 @@ export function Home() {
             <li>Entrá y tocá <strong>☆ Seguir</strong>.</li>
             <li>Listo: cada vez que abras la página vas a ver acá el último resultado y el próximo partido.</li>
           </ol>
-          <button className="btn primario" onClick={enfocarBusqueda}>Buscar</button>
+          <CajaBusqueda grande />
         </section>
       )}
 

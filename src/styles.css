@@ -274,3 +274,15 @@ a.chip { color: var(--acento); }
 
 .grilla > .item.compacto { grid-column: 1 / -1; }
 .linea-jugador.vacia { background: var(--superficie-2); color: var(--texto-2); }
+
+/* Caja de búsqueda con botón */
+.buscador { position: relative; display: flex; align-items: center; }
+.buscador input { padding-right: 42px; }
+.buscador button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: #fff; font-size: 1rem; padding: 6px 8px; border-radius: 999px; }
+.buscador input:focus + button { color: #111; }
+.buscador.grande { margin-top: 16px; }
+.buscador.grande input { background: var(--superficie); color: var(--texto); border: 2px solid var(--acento); padding: 14px 110px 14px 16px; font-size: 1.05rem; }
+.buscador.grande input::placeholder { color: var(--texto-2); }
+.buscador.grande button { right: 6px; background: var(--acento); color: #fff; font-weight: 600; padding: 10px 18px; }
+.aviso-busqueda { position: absolute; left: 14px; top: calc(100% + 4px); font-size: 0.8rem; color: var(--pierde); background: var(--superficie); padding: 2px 6px; border-radius: 6px; }
+.barra .aviso-busqueda { color: #fff; background: var(--pierde); }
